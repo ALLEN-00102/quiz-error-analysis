@@ -1,0 +1,18 @@
+# Render 部署蓝图：在 Render 后台用 "Blueprint" 方式导入本仓库可自动识别
+services:
+  - type: web
+    name: quiz-error-analysis-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: ZHIPU_API_KEY
+        sync: false
+      - key: ZHIPU_BASE_URL
+        value: https://open.bigmodel.cn/api/paas/v4
+      - key: ZHIPU_MODEL
+        value: GLM-4.7-Flash
+      - key: ZHIPU_VISION_MODEL
+        value: glm-4v-flash
