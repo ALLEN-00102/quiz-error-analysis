@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>错题分析助手</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok: #16a34a;
+      --err: #ef4444;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 { font-size: 26px; margin-bottom: 6px; }
+    header p { color: var(--muted); font-size: 14px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .field .hint { font-weight: 400; color: var(--muted); }
+    input, textarea, select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, .15);
+    }
+    textarea { resize: vertical; min-height: 88px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+
+    /* 拖拽上传区 */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--muted);
+      transition: border-color .15s, background .15s, transform .1s;
+    }
+    .dropzone:hover { border-color: var(--primary); }
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+      transform: scale(1.01);
+    }
+    .dropzone .dz-icon { font-size: 30px; margin-bottom: 6px; }
+    .dropzone .dz-main { font-size: 15px; color: var(--text); font-weight: 600; }
+    .dropzone .dz-sub { font-size: 12px; margin-top: 4px; }
+
+    .preview-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .preview-item {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .preview-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .preview-item .remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, .7);
+      color: #fff;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .preview-item .remove:hover { background: var(--err); }
+
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+
+    .status { margin-top: 16px; font-size: 14px; text-align: center; }
+    .status.loading { color: var(--primary); }
+    .status.error { color: var(--err); }
+
+    .result { margin-top: 24px; display: none; }
+    .result.show { display: block; }
+    .result h2 { font-size: 18px; margin-bottom: 16px; }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #eef2ff;
+      color: var(--primary-dark);
+    }
+    .block { margin-bottom: 18px; }
+    .block .title { font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .block .content { font-size: 15px; line-height: 1.7; }
+    ol.steps { padding-left: 20px; line-height: 1.8; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag { background: #f1f5f9; color: var(--text); padding: 5px 12px; border-radius: 8px; font-size: 13px; }
+    .answer-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-weight: 600;
+      color: var(--ok);
+    }
+    .meta-note { margin-top: 20px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>错题分析助手</h1>
+      <p>输入题目或拍照/截图上传，自动生成解析、错因归类与改进建议</p>
+    </header>
+
+    <div class="card">
+      <form id="analyzeForm">
+        <div class="field">
+          <label>题目图片 <span class="hint">（拖拽到此处 / 点击选择 / 直接粘贴，最多 5 张）</span></label>
+          <div class="dropzone" id="dropzone">
+            <div class="dz-icon">🖼️</div>
+            <div class="dz-main">点击选择，或将图片拖到这里</div>
+            <div class="dz-sub">支持 JPG / PNG / WebP / GIF，单张不超过 5MB，也可直接 Ctrl+V 粘贴</div>
+          </div>
+          <input type="file" id="fileInput" accept="image/*" multiple hidden />
+          <div class="preview-list" id="previewList"></div>
+        </div>
+
+        <div class="field">
+          <label>题目文字 <span class="hint">（可选，与图片至少填一项）</span></label>
+          <textarea id="question" placeholder="图片看不清时，可在此补充题干，例如：一个长方形长 6 厘米，宽 4 厘米，面积是多少？"></textarea>
+        </div>
+
+        <div class="field">
+          <label>学生答案 <span class="hint">（可选，没有作答可填“未作答”）</span></label>
+          <textarea id="studentAnswer" placeholder="请输入学生的作答内容"></textarea>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label>学科</label>
+            <input id="subject" type="text" placeholder="如：数学" />
+          </div>
+          <div class="field">
+            <label>知识点</label>
+            <input id="knowledgePoint" type="text" placeholder="如：长方形面积" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn" id="submitBtn">开始分析</button>
+        <div class="status" id="status"></div>
+      </form>
+    </div>
+
+    <div class="result card" id="result">
+      <h2>分析结果 <span class="badge" id="errorCause"></span></h2>
+
+      <div class="block">
+        <div class="title">正确答案</div>
+        <div class="answer-box" id="correctAnswer"></div>
+      </div>
+
+      <div class="block">
+        <div class="title">解题步骤</div>
+        <ol class="steps" id="steps"></ol>
+      </div>
+
+      <div class="block">
+        <div class="title">错因说明</div>
+        <div class="content" id="explanation"></div>
+      </div>
+
+      <div class="block">
+        <div class="title">改进建议</div>
+        <div class="content" id="suggestion"></div>
+      </div>
+
+      <div class="block">
+        <div class="title">薄弱知识点</div>
+        <div class="tags" id="weakPoints"></div>
+      </div>
+    </div>
+
+    <p class="meta-note">
+      后端接口地址在下方脚本的 BACKEND_URL 中配置；请勿在本页面存放任何 API Key。
+    </p>
+  </div>
+
+  <script>
+    // ============ 后端服务地址（不带结尾斜杠） ============
+    const BACKEND_URL = "https://quiz-error-analysis-production.up.railway.app";
+    // ==========================================================================
+
+    const MAX_IMAGES = 5;
+    const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+    const form = document.getElementById("analyzeForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusEl = document.getElementById("status");
+    const resultEl = document.getElementById("result");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const previewList = document.getElementById("previewList");
+
+    const $ = (id) => document.getElementById(id);
+    // 已选图片：{ dataUrl, name }
+    let images = [];
+
+    function setStatus(text, type) {
+      statusEl.textContent = text || "";
+      statusEl.className = "status" + (type ? " " + type : "");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function addFiles(fileList) {
+      const files = Array.from(fileList || []);
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) {
+          setStatus(`「${file.name}」不是图片文件，已跳过`, "error");
+          continue;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+          setStatus(`「${file.name}」超过 5MB，已跳过`, "error");
+          continue;
+        }
+        if (images.length >= MAX_IMAGES) {
+          setStatus(`最多上传 ${MAX_IMAGES} 张图片`, "error");
+          break;
+        }
+        const dataUrl = await readFileAsDataURL(file);
+        images.push({ dataUrl, name: file.name });
+      }
+      renderPreviews();
+    }
+
+    function renderPreviews() {
+      previewList.innerHTML = "";
+      images.forEach((img, idx) => {
+        const item = document.createElement("div");
+        item.className = "preview-item";
+        item.innerHTML = `
+          <img src="${img.dataUrl}" alt="${escapeHtml(img.name)}" />
+          <button type="button" class="remove" title="移除">×</button>
+        `;
+        item.querySelector(".remove").addEventListener("click", () => {
+          images.splice(idx, 1);
+          renderPreviews();
+        });
+        previewList.appendChild(item);
+      });
+    }
+
+    // 点击选择
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      addFiles(fileInput.files);
+      fileInput.value = "";
+    });
+
+    // 拖拽
+    ["dragenter", "dragover"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      })
+    );
+    ["dragleave", "drop"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      })
+    );
+    dropzone.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
+
+    // 粘贴上传
+    document.addEventListener("paste", (e) => {
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      const files = [];
+      for (const it of items) {
+        if (it.type.startsWith("image/")) files.push(it.getAsFile());
+      }
+      if (files.length) addFiles(files);
+    });
+
+    function renderResult(data) {
+      $("errorCause").textContent = data.error_cause || "其他";
+      $("correctAnswer").textContent = data.correct_answer || "—";
+
+      const steps = Array.isArray(data.solution_steps) ? data.solution_steps : [];
+      $("steps").innerHTML = steps.length
+        ? steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")
+        : "<li>—</li>";
+
+      $("explanation").textContent = data.explanation || "—";
+      $("suggestion").textContent = data.improvement_suggestion || "—";
+
+      const weak = Array.isArray(data.weak_points) ? data.weak_points : [];
+      $("weakPoints").innerHTML = weak.length
+        ? weak.map((w) => `<span class="tag">${escapeHtml(w)}</span>`).join("")
+        : '<span class="tag">—</span>';
+
+      resultEl.classList.add("show");
+      resultEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const question = $("question").value.trim();
+      const studentAnswer = $("studentAnswer").value.trim();
+
+      if (!question && images.length === 0) {
+        setStatus("请填写题目或上传题目图片", "error");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      resultEl.classList.remove("show");
+      setStatus("分析中，图片识别较慢，请稍候…", "loading");
+
+      const payload = {
+        question,
+        student_answer: studentAnswer,
+        subject: $("subject").value.trim(),
+        knowledge_point: $("knowledgePoint").value.trim(),
+        images: images.map((img) => img.dataUrl),
+      };
+
+      try {
+        const resp = await fetch(BACKEND_URL + "/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const json = await resp.json();
+
+        if (!resp.ok || json.code !== 0) {
+          throw new Error(json.message || "请求失败，请稍后重试");
+        }
+        setStatus("");
+        renderResult(json.data);
+      } catch (err) {
+        setStatus(err.message || "网络错误，请检查后端地址或服务状态", "error");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
